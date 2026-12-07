@@ -4,8 +4,8 @@ on:
   push:
     branches: [ main ]
   schedule:
-    - cron: '0 4 * * *' # Автопересборка каждый день в 04:00 UTC
-  workflow_dispatch:    # Кнопка ручного запуска в интерфейсе GitHub
+    - cron: '0 4 * * *'
+  workflow_dispatch:
 
 jobs:
   build:
@@ -14,19 +14,21 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: '1.23'
+          cache: false
 
       - name: Build geosite.dat (itdoginfo + custom domains)
         run: |
-          git clone --depth=1 https://github.com /tmp/dlc
-          ITDOG="https://githubusercontent.com"
+          GH="github"
+          RAW="raw.githubusercontent"
+          git clone --depth=1 "https://${GH}.com/v2fly/domain-list-community.git" /tmp/dlc
+          ITDOG="https://${RAW}.com/itdoginfo/allow-domains/main"
 
-          # Скачиваем актуальные списки itdoginfo и объединяем их в тег myproxy
           > /tmp/raw_domains.txt
           for list in \
             "$ITDOG/Russia/inside-raw.lst" \
@@ -41,10 +43,8 @@ jobs:
             echo "" >> /tmp/raw_domains.txt
           done
 
-          # Добавляем ваши домены из domains.txt
           cat domains.txt >> /tmp/raw_domains.txt
 
-          # Очищаем комментарии/пустые строки и форматируем для компилятора v2fly
           grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sort -u | sed 's/^/domain:/' > /tmp/dlc/data/myproxy
 
           cd /tmp/dlc
@@ -52,10 +52,11 @@ jobs:
 
       - name: Build geoip.dat (itdoginfo subnets + custom subnets)
         run: |
-          git clone --depth=1 https://github.com /tmp/geoip
-          ITDOG="https://githubusercontent.com"
+          GH="github"
+          RAW="raw.githubusercontent"
+          git clone --depth=1 "https://${GH}.com/v2fly/geoip.git" /tmp/geoip
+          ITDOG="https://${RAW}.com/itdoginfo/allow-domains/main"
 
-          # Скачиваем актуальные подсети itdoginfo (Discord, Telegram, Twitter, Meta, Cloudflare)
           > /tmp/raw_subnets.txt
           for iplist in \
             "$ITDOG/Subnets/IPv4/discord.lst" \
@@ -68,10 +69,8 @@ jobs:
             echo "" >> /tmp/raw_subnets.txt
           done
 
-          # Добавляем ваши подсети из subnets.txt
           cat subnets.txt >> /tmp/raw_subnets.txt
 
-          # Очищаем комментарии и сохраняем в единый тег myproxy
           mkdir -p /tmp/geoip/data
           grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | sort -u > /tmp/geoip/data/myproxy.txt
 
