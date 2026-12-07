@@ -45,7 +45,7 @@ jobs:
 
           cat domains.txt >> /tmp/raw_domains.txt
 
-          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sort -u | sed 's/^/domain:/' > /tmp/dlc/data/myproxy
+          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sed 's/^\.//' | grep -v '^$' | sort -u | sed 's/^/domain:/' > /tmp/dlc/data/myproxy
 
           cd /tmp/dlc
           go run ./ --outputname=geosite.dat --outputdir=${{ github.workspace }}
@@ -72,7 +72,7 @@ jobs:
           cat subnets.txt >> /tmp/raw_subnets.txt
 
           mkdir -p /tmp/geoip/data
-          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | sort -u > /tmp/geoip/data/myproxy.txt
+          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | grep -v '^$' | sort -u > /tmp/geoip/data/myproxy.txt
 
           cat << 'EOF' > /tmp/geoip/custom_config.json
           {
