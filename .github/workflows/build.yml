@@ -1,0 +1,113 @@
+name: Build Custom Geosite and Geoip
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '0 4 * * *' # Автопересборка каждый день в 04:00 UTC
+  workflow_dispatch:    # Кнопка ручного запуска в интерфейсе GitHub
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Build geosite.dat (itdoginfo + custom domains)
+        run: |
+          git clone --depth=1 https://github.com /tmp/dlc
+          ITDOG="https://githubusercontent.com"
+
+          # Скачиваем актуальные списки itdoginfo и объединяем их в тег myproxy
+          > /tmp/raw_domains.txt
+          for list in \
+            "$ITDOG/Russia/inside-raw.lst" \
+            "$ITDOG/Services/discord.lst" \
+            "$ITDOG/Services/telegram.lst" \
+            "$ITDOG/Services/twitter.lst" \
+            "$ITDOG/Services/meta.lst" \
+            "$ITDOG/Services/cloudflare.lst" \
+            "$ITDOG/Categories/geoblock.lst"
+          do
+            curl -fsSL "$list" >> /tmp/raw_domains.txt
+            echo "" >> /tmp/raw_domains.txt
+          done
+
+          # Добавляем ваши домены из domains.txt
+          cat domains.txt >> /tmp/raw_domains.txt
+
+          # Очищаем комментарии/пустые строки и форматируем для компилятора v2fly
+          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sort -u | sed 's/^/domain:/' > /tmp/dlc/data/myproxy
+
+          cd /tmp/dlc
+          go run ./ --outputname=geosite.dat --outputdir=${{ github.workspace }}
+
+      - name: Build geoip.dat (itdoginfo subnets + custom subnets)
+        run: |
+          git clone --depth=1 https://github.com /tmp/geoip
+          ITDOG="https://githubusercontent.com"
+
+          # Скачиваем актуальные подсети itdoginfo (Discord, Telegram, Twitter, Meta, Cloudflare)
+          > /tmp/raw_subnets.txt
+          for iplist in \
+            "$ITDOG/Subnets/IPv4/discord.lst" \
+            "$ITDOG/Subnets/IPv4/telegram.lst" \
+            "$ITDOG/Subnets/IPv4/twitter.lst" \
+            "$ITDOG/Subnets/IPv4/meta.lst" \
+            "$ITDOG/Subnets/IPv4/cloudflare.lst"
+          do
+            curl -fsSL "$iplist" >> /tmp/raw_subnets.txt
+            echo "" >> /tmp/raw_subnets.txt
+          done
+
+          # Добавляем ваши подсети из subnets.txt
+          cat subnets.txt >> /tmp/raw_subnets.txt
+
+          # Очищаем комментарии и сохраняем в единый тег myproxy
+          mkdir -p /tmp/geoip/data
+          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | sort -u > /tmp/geoip/data/myproxy.txt
+
+          cat << 'EOF' > /tmp/geoip/custom_config.json
+          {
+            "input": [
+              {
+                "type": "text",
+                "action": "add",
+                "args": {
+                  "name": "myproxy",
+                  "uri": "/tmp/geoip/data/myproxy.txt"
+                }
+              }
+            ],
+            "output": [
+              {
+                "type": "v2rayGeoIPDat",
+                "action": "output",
+                "args": {
+                  "outputDir": "${{ github.workspace }}",
+                  "outputName": "geoip.dat"
+                }
+              }
+            ]
+          }
+          EOF
+
+          cd /tmp/geoip
+          go run ./ -c custom_config.json
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Geo Databases
+          files: |
+            geosite.dat
+            geoip.dat
