@@ -53,7 +53,7 @@ jobs:
           cd /tmp/dlc
           go run ./ --outputname=geosite.dat --outputdir=${{ github.workspace }}
 
-      - name: Build geoip.dat (myproxy + mydirect)
+      - name: Build geoip.dat (myproxy + optional mydirect)
         run: |
           GH="github"
           RAW="raw.githubusercontent"
@@ -78,41 +78,33 @@ jobs:
           mkdir -p /tmp/geoip/data
           (grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | grep -v '^$' | sort -u || true) > /tmp/geoip/data/myproxy.txt
 
-          # 2. Compile geoip:mydirect (direct_subnets.txt)
+          # 2. Compile geoip:mydirect (direct_subnets.txt) only when non-empty
           (grep -Ev '^\s*#|^\s*//|^\s*$' direct_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | grep -v '^$' | sort -u || true) > /tmp/geoip/data/mydirect.txt
 
-          cat << 'EOF' > /tmp/geoip/custom_config.json
-          {
-            "input": [
-              {
-                "type": "text",
-                "action": "add",
-                "args": {
-                  "name": "myproxy",
-                  "uri": "/tmp/geoip/data/myproxy.txt"
-                }
-              },
-              {
-                "type": "text",
-                "action": "add",
-                "args": {
-                  "name": "mydirect",
-                  "uri": "/tmp/geoip/data/mydirect.txt"
-                }
-              }
-            ],
-            "output": [
-              {
-                "type": "v2rayGeoIPDat",
-                "action": "output",
-                "args": {
-                  "outputDir": "${{ github.workspace }}",
-                  "outputName": "geoip.dat"
-                }
-              }
-            ]
-          }
-          EOF
+          if [ -s /tmp/geoip/data/mydirect.txt ]; then
+            cat << 'EOF' > /tmp/geoip/custom_config.json
+            {
+              "input": [
+                { "type": "text", "action": "add", "args": { "name": "myproxy", "uri": "/tmp/geoip/data/myproxy.txt" } },
+                { "type": "text", "action": "add", "args": { "name": "mydirect", "uri": "/tmp/geoip/data/mydirect.txt" } }
+              ],
+              "output": [
+                { "type": "v2rayGeoIPDat", "action": "output", "args": { "outputDir": "${{ github.workspace }}", "outputName": "geoip.dat" } }
+              ]
+            }
+            EOF
+          else
+            cat << 'EOF' > /tmp/geoip/custom_config.json
+            {
+              "input": [
+                { "type": "text", "action": "add", "args": { "name": "myproxy", "uri": "/tmp/geoip/data/myproxy.txt" } }
+              ],
+              "output": [
+                { "type": "v2rayGeoIPDat", "action": "output", "args": { "outputDir": "${{ github.workspace }}", "outputName": "geoip.dat" } }
+              ]
+            }
+            EOF
+          fi
 
           cd /tmp/geoip
           go run ./ -c custom_config.json
