@@ -29,7 +29,7 @@ jobs:
           git clone --depth=1 "https://${GH}.com/v2fly/domain-list-community.git" /tmp/dlc
           ITDOG="https://${RAW}.com/itdoginfo/allow-domains/main"
 
-          # 1. Compile geosite:myproxy (itdoginfo + domains.txt)
+          # 1. Compile geosite:myproxy (itdoginfo + proxy_domains.txt)
           > /tmp/raw_domains.txt
           for list in \
             "$ITDOG/Russia/inside-raw.lst" \
@@ -44,22 +44,23 @@ jobs:
             echo "" >> /tmp/raw_domains.txt
           done
 
-          cat domains.txt >> /tmp/raw_domains.txt
-          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sed 's/^\.//' | grep -v '^$' | sort -u | sed 's/^/domain:/' > /tmp/dlc/data/myproxy
+          cat proxy_domains.txt >> /tmp/raw_domains.txt
+          (grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sed 's/^\.//' | grep -v '^$' | sort -u | sed 's/^/domain:/' || true) > /tmp/dlc/data/myproxy
 
           # 2. Compile geosite:mydirect (direct_domains.txt)
-          grep -Ev '^\s*#|^\s*//|^\s*$' direct_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sed 's/^\.//' | grep -v '^$' | sort -u | sed 's/^/domain:/' > /tmp/dlc/data/mydirect
+          (grep -Ev '^\s*#|^\s*//|^\s*$' direct_domains.txt | sed 's/\/\/.*//' | tr -d ' \r' | sed 's/^\.//' | grep -v '^$' | sort -u | sed 's/^/domain:/' || true) > /tmp/dlc/data/mydirect
 
           cd /tmp/dlc
           go run ./ --outputname=geosite.dat --outputdir=${{ github.workspace }}
 
-      - name: Build geoip.dat (myproxy subnets)
+      - name: Build geoip.dat (myproxy + mydirect)
         run: |
           GH="github"
           RAW="raw.githubusercontent"
           git clone --depth=1 "https://${GH}.com/v2fly/geoip.git" /tmp/geoip
           ITDOG="https://${RAW}.com/itdoginfo/allow-domains/main"
 
+          # 1. Compile geoip:myproxy (itdoginfo + proxy_subnets.txt)
           > /tmp/raw_subnets.txt
           for iplist in \
             "$ITDOG/Subnets/IPv4/discord.lst" \
@@ -72,10 +73,13 @@ jobs:
             echo "" >> /tmp/raw_subnets.txt
           done
 
-          cat subnets.txt >> /tmp/raw_subnets.txt
+          cat proxy_subnets.txt >> /tmp/raw_subnets.txt
 
           mkdir -p /tmp/geoip/data
-          grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | grep -v '^$' | sort -u > /tmp/geoip/data/myproxy.txt
+          (grep -Ev '^\s*#|^\s*//|^\s*$' /tmp/raw_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | grep -v '^$' | sort -u || true) > /tmp/geoip/data/myproxy.txt
+
+          # 2. Compile geoip:mydirect (direct_subnets.txt)
+          (grep -Ev '^\s*#|^\s*//|^\s*$' direct_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | grep -v '^$' | sort -u || true) > /tmp/geoip/data/mydirect.txt
 
           cat << 'EOF' > /tmp/geoip/custom_config.json
           {
@@ -86,6 +90,14 @@ jobs:
                 "args": {
                   "name": "myproxy",
                   "uri": "/tmp/geoip/data/myproxy.txt"
+                }
+              },
+              {
+                "type": "text",
+                "action": "add",
+                "args": {
+                  "name": "mydirect",
+                  "uri": "/tmp/geoip/data/mydirect.txt"
                 }
               }
             ],
