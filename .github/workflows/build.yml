@@ -82,28 +82,9 @@ jobs:
           (grep -Ev '^\s*#|^\s*//|^\s*$' direct_subnets.txt | sed 's/\/\/.*//' | tr -d ' \r' | grep -v '^$' | sort -u || true) > /tmp/geoip/data/mydirect.txt
 
           if [ -s /tmp/geoip/data/mydirect.txt ]; then
-            cat << 'EOF' > /tmp/geoip/custom_config.json
-            {
-              "input": [
-                { "type": "text", "action": "add", "args": { "name": "myproxy", "uri": "/tmp/geoip/data/myproxy.txt" } },
-                { "type": "text", "action": "add", "args": { "name": "mydirect", "uri": "/tmp/geoip/data/mydirect.txt" } }
-              ],
-              "output": [
-                { "type": "v2rayGeoIPDat", "action": "output", "args": { "outputDir": "${{ github.workspace }}", "outputName": "geoip.dat" } }
-              ]
-            }
-            EOF
+            printf '{"input":[{"type":"text","action":"add","args":{"name":"myproxy","uri":"/tmp/geoip/data/myproxy.txt"}},{"type":"text","action":"add","args":{"name":"mydirect","uri":"/tmp/geoip/data/mydirect.txt"}}],"output":[{"type":"v2rayGeoIPDat","action":"output","args":{"outputDir":"${{ github.workspace }}","outputName":"geoip.dat"}}]}\n' > /tmp/geoip/custom_config.json
           else
-            cat << 'EOF' > /tmp/geoip/custom_config.json
-            {
-              "input": [
-                { "type": "text", "action": "add", "args": { "name": "myproxy", "uri": "/tmp/geoip/data/myproxy.txt" } }
-              ],
-              "output": [
-                { "type": "v2rayGeoIPDat", "action": "output", "args": { "outputDir": "${{ github.workspace }}", "outputName": "geoip.dat" } }
-              ]
-            }
-            EOF
+            printf '{"input":[{"type":"text","action":"add","args":{"name":"myproxy","uri":"/tmp/geoip/data/myproxy.txt"}}],"output":[{"type":"v2rayGeoIPDat","action":"output","args":{"outputDir":"${{ github.workspace }}","outputName":"geoip.dat"}}]}\n' > /tmp/geoip/custom_config.json
           fi
 
           cd /tmp/geoip
