@@ -1,1 +1,8 @@
 # Custom domains forced direct (evaluated before proxy rules)
+captive.apple.com
+mask.icloud.com
+mask-h2.icloud.com
+apple-relay.apple.com
+apple-relay.cloudflare.com
+apple-relay.fastly-edge.com
+apple-relay.mask.apple-dns.net
