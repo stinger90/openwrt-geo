@@ -1,1 +1,1 @@
-# Custom direct domains
+# Custom domains forced direct (evaluated before proxy rules)
